@@ -1,0 +1,31 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: paritygate-oracle
+    environment:
+      ORACLE_PASSWORD: ParityGate2026
+    ports:
+      - "1521:1521"
+    volumes:
+      - ./sql/oracle_init.sql:/container-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: paritygate-postgres
+    environment:
+      POSTGRES_PASSWORD: ParityGate2026
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./sql/postgres_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

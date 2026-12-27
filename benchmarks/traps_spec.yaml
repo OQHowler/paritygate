@@ -1,0 +1,24 @@
+routines:
+  - name: fn_customer_display_filter
+    oracle_sql: "SELECT fn_customer_display_filter(:first, :mid, :last) FROM dual"
+    postgres_sql: "SELECT fn_customer_display_filter(%(first)s, %(mid)s, %(last)s)"
+    cases:
+      - params: {first: "Priya", mid: "K", last: "Sharma"}
+      - params: {first: "Priya", mid: "", last: "Sharma"}
+  - name: fn_build_invoice_key
+    oracle_sql: "SELECT fn_build_invoice_key(:p, :c, :s) FROM dual"
+    postgres_sql: "SELECT fn_build_invoice_key(%(p)s, %(c)s, %(s)s)"
+    cases:
+      - params: {p: "INV", c: "2026", s: "A"}
+      - params: {p: "INV", c: null, s: "A"}
+  - name: fn_next_billing_cycle
+    oracle_sql: "SELECT TO_CHAR(fn_next_billing_cycle(DATE '2024-02-29', :m), 'YYYY-MM-DD') FROM dual"
+    postgres_sql: "SELECT TO_CHAR(fn_next_billing_cycle(DATE '2024-02-29', %(m)s), 'YYYY-MM-DD')"
+    cases:
+      - params: {m: 1}
+  - name: fn_unit_margin_ratio
+    oracle_sql: "SELECT fn_unit_margin_ratio(:r, :u) FROM dual"
+    postgres_sql: "SELECT fn_unit_margin_ratio(%(r)s, %(u)s)"
+    cases:
+      - params: {r: 1000, u: 25}
+      - params: {r: 1000, u: 0}
