@@ -1,0 +1,371 @@
+{
+  "hmac_sha256": "10f8cd65a64e391c320f3f29909710010a481fb4d348a23e4e84fcf5b80f3e9f",
+  "manifest": {
+    "schema_version": "0.2.0",
+    "generated_at_utc": "2026-12-28T07:59:33Z",
+    "routines": [
+      {
+        "name": "sp_post_ledger_with_fee_lookup",
+        "category": "EXCEPTION Subtransaction Rollback",
+        "trap_description": "Oracle keeps earlier DML when an EXCEPTION fires; Postgres PL/pgSQL rolls back the entire BEGIN block, silently erasing a $9,000 ledger posting.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 2,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "recorded_replay",
+            "inputs": {
+              "acct": 1002,
+              "amount": "9000.00",
+              "fee_code": "UNMAPPED_CODE"
+            },
+            "surface": "committed_rows",
+            "oracle_val": "{\"fee_log\": [{\"logged_at\": \"<MASKED_VOLATILE>\", \"msg\": \"FEE CODE NOT MAPPED\"}], \"ledger\": [{\"acct\": \"1002\", \"amount\": \"9E+3\", \"posted_at\": \"<MASKED_VOLATILE>\"}]}",
+            "postgres_val": "{\"fee_log\": [{\"logged_at\": \"<MASKED_VOLATILE>\", \"msg\": \"FEE CODE NOT MAPPED\"}], \"ledger\": []}",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Committed state diverged (missing ledger row, rolled-back audit/purge, or subtransaction wipe)."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [
+          "fee_log.logged_at",
+          "ledger.posted_at"
+        ],
+        "oracle_median_ms": 0.6,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "sp_purge_expired_batch",
+        "category": "COMMIT Inside EXCEPTION Block",
+        "trap_description": "Illegal in PostgreSQL (0A000); WHEN OTHERS swallows the error and rolls back every DELETE\u2014procedure exits OK with 0 rows deleted.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 2,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "recorded_replay",
+            "inputs": {
+              "batch_rows": [
+                101,
+                102,
+                103,
+                104,
+                105
+              ]
+            },
+            "surface": "committed_rows",
+            "oracle_val": "{\"expired_queue\": []}",
+            "postgres_val": "{\"expired_queue\": [{\"id\": \"101\"}, {\"id\": \"102\"}, {\"id\": \"103\"}, {\"id\": \"104\"}, {\"id\": \"105\"}]}",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Committed state diverged (missing ledger row, rolled-back audit/purge, or subtransaction wipe)."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.6,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "fn_calc_accrued_interest",
+        "category": "NUMBER(5) -> INTEGER Division",
+        "trap_description": "ora2pg/AWS maps NUMBER(5) to INTEGER; v_days / 360 truncates 30/360 to 0 ($0 interest on $10M loan) while 360-day nominal test passes.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 3,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "boundary_calendar",
+            "inputs": {
+              "principal": "10000000.00",
+              "rate": "0.0525",
+              "days": 30
+            },
+            "surface": "result_value",
+            "oracle_val": "'4.375E+4'",
+            "postgres_val": "'0'",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          },
+          {
+            "vector_id": "v03",
+            "vector_source": "boundary_calendar",
+            "inputs": {
+              "principal": "10000000.00",
+              "rate": "0.0525",
+              "days": 90
+            },
+            "surface": "result_value",
+            "oracle_val": "'1.3125E+5'",
+            "postgres_val": "'0'",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.61,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "fn_customer_display_filter",
+        "category": "Empty String vs NULL",
+        "trap_description": "Oracle treats '' as NULL; converted Postgres IS NULL check misses '' rows and corrupts customer reconciliation.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 3,
+        "matched_vectors": 2,
+        "findings": [
+          {
+            "vector_id": "v03",
+            "vector_source": "legacy_fuzz",
+            "inputs": {
+              "first": "Priya",
+              "mid": "",
+              "last": "Sharma"
+            },
+            "surface": "result_value",
+            "oracle_val": "'MISSING_MID'",
+            "postgres_val": "'Priya  Sharma'",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.6,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "fn_build_invoice_key",
+        "category": "String Concatenation || NULL",
+        "trap_description": "Oracle 'INV' || NULL || 'A' returns 'INVA'; PostgreSQL || returns NULL unless rewritten to CONCAT().",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 2,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "legacy_fuzz",
+            "inputs": {
+              "prefix": "INV",
+              "code": null,
+              "suffix": "A"
+            },
+            "surface": "result_value",
+            "oracle_val": "'INVA'",
+            "postgres_val": "None",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.6,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "fn_effective_credit_cap",
+        "category": "LEAST() NULL Semantics",
+        "trap_description": "Oracle LEAST(5000, NULL) returns NULL; PostgreSQL LEAST(5000, NULL) ignores NULL and returns 5000.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 2,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "legacy_fuzz",
+            "inputs": {
+              "base_limit": 5000,
+              "override_limit": null
+            },
+            "surface": "result_value",
+            "oracle_val": "None",
+            "postgres_val": "'5E+3'",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.6,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "fn_mask_card_last4",
+        "category": "SUBSTR() Negative Start Index",
+        "trap_description": "Oracle SUBSTR(pan, -4) returns last 4 digits ('4242'); PostgreSQL SUBSTR(pan, -4) returns the ENTIRE 16-digit PAN (PCI-DSS leak).",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 2,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "legacy_fuzz",
+            "inputs": {
+              "pan": "4111111111114242",
+              "start_pos": -4
+            },
+            "surface": "result_value",
+            "oracle_val": "'4242'",
+            "postgres_val": "'4111111111114242'",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.6,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "sp_debit_with_audit",
+        "category": "PRAGMA AUTONOMOUS_TRANSACTION",
+        "trap_description": "Oracle commits audit_log row even when outer transaction rolls back; Postgres port loses the audit row on rollback.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 2,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "recorded_replay",
+            "inputs": {
+              "acct": 202,
+              "debit": "900.00",
+              "balance": "500.00"
+            },
+            "surface": "committed_rows",
+            "oracle_val": "{\"audit_log\": [{\"acct\": \"202\", \"status\": \"DECLINED_COMMITTED\", \"ts\": \"<MASKED_VOLATILE>\"}]}",
+            "postgres_val": "{\"audit_log\": []}",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Committed state diverged (missing ledger row, rolled-back audit/purge, or subtransaction wipe)."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [
+          "audit_log.ts"
+        ],
+        "oracle_median_ms": 0.6,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "fn_next_billing_cycle",
+        "category": "ADD_MONTHS vs INTERVAL Month-End",
+        "trap_description": "Oracle ADD_MONTHS(2024-02-29, 1) snaps to 2024-03-31; PostgreSQL + INTERVAL '1 month' returns 2024-03-29.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 3,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "boundary_calendar",
+            "inputs": {
+              "start_date": "2024-02-29",
+              "months": 1
+            },
+            "surface": "result_value",
+            "oracle_val": "'2024-03-31'",
+            "postgres_val": "'2024-03-29'",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          },
+          {
+            "vector_id": "v03",
+            "vector_source": "boundary_calendar",
+            "inputs": {
+              "start_date": "2025-02-28",
+              "months": 1
+            },
+            "surface": "result_value",
+            "oracle_val": "'2025-03-31'",
+            "postgres_val": "'2025-03-28'",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.61,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      },
+      {
+        "name": "fn_org_hierarchy_walk",
+        "category": "CONNECT BY vs WITH RECURSIVE",
+        "trap_description": "Oracle CONNECT BY traverses depth-first; standard Postgres WITH RECURSIVE without SEARCH DEPTH FIRST returns breadth-first order.",
+        "compiled_on_pg": true,
+        "passed_naive_unit_test": true,
+        "total_vectors": 2,
+        "matched_vectors": 1,
+        "findings": [
+          {
+            "vector_id": "v02",
+            "vector_source": "legacy_fuzz",
+            "inputs": {
+              "edges": [
+                [
+                  1,
+                  null
+                ],
+                [
+                  2,
+                  1
+                ],
+                [
+                  3,
+                  1
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  5,
+                  3
+                ]
+              ]
+            },
+            "surface": "result_value",
+            "oracle_val": "[('1',), ('2',), ('4',), ('3',), ('5',)]",
+            "postgres_val": "[('1',), ('2',), ('3',), ('4',), ('5',)]",
+            "severity": "CRITICAL",
+            "triage_recommendation": "Triage required: Preserve Oracle semantics OR record formal sign-off for intentional change."
+          }
+        ],
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "masked_volatile_columns": [],
+        "oracle_median_ms": 0.61,
+        "postgres_median_ms": 0.5,
+        "status": "FAIL_SILENT_REGRESSION"
+      }
+    ]
+  }
+}

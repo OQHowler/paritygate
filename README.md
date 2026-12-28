@@ -1,24 +1,26 @@
-# ParityGate
+# ParityGate v0.2
 
-**AI converted your PL/SQL to PostgreSQL. Every object compiled. Your migration still isn't safe.**
+**Your `ora2pg` / AI-converted PL/pgSQL compiled cleanly and passed unit tests. It still silently dropped a \$9,000 ledger posting.**
 
-**ParityGate** is a self-hosted, zero-PII-egress **Behavioral Equivalence & Differential Verification Engine** for legacy database migrations (Oracle PL/SQL → PostgreSQL, with SQL Server T-SQL and COBOL adapters next).
+**ParityGate** is an open-source, self-hosted (zero-PII-egress) **Behavioral Equivalence, Row-Delta Diff & Mutation-Coverage Engine** for Oracle PL/SQL → PostgreSQL 18 migrations.
 
-Instead of trusting "90% converted" syntax scores, ParityGate runs both engines side-by-side against deterministic boundary/fuzz vectors and proves equivalence across **4 surfaces**:
-1. **Result Sets & Return Values** (catching `'' == NULL`, `||` NULL propagation, `NUMBER` half-up vs banker's rounding, `ADD_MONTHS` month-end snapping, `CONNECT BY` DFS vs BFS ordering)
-2. **Written-Row Side Effects** (catching `PRAGMA AUTONOMOUS_TRANSACTION` audit rows silently rolled back in Postgres)
-3. **Error / Exception Paths** (catching `ORA-01476` / `SQLCODE` errors silently swallowed by `WHEN OTHERS`)
-4. **Mutation Catch-Rate Proof** (injects synthetic faults into the target to prove your verification harness isn't rubber-stamping broken code)
+### What v0.2 Proves (Beyond Synthetic Converters)
+Commercial translators (like Spectral Core SQL Tran / Logic Proof) test against synthetic rows. ParityGate is built for **independent cutover sign-off on real recorded workloads**:
+1. **Committed Row-Delta Verification:** Compares actual committed table state (catching PostgreSQL `EXCEPTION` subtransaction rollbacks, illegal `COMMIT` inside `EXCEPTION` blocks, and lost `PRAGMA AUTONOMOUS_TRANSACTION` audit rows)—not just return values.
+2. **Oracle-vs-Oracle Self-Diff Noise Masking:** Automatically detects volatile columns (`SYSDATE`, sequences) across two baseline runs and masks them without hand-written ignore lists.
+3. **Comparator-Coupled Mutation Coverage:** Injects synthetic faults and routes them through the actual comparator—if a workload never exercises a procedure or the comparator is blind, the procedure is flagged `UNTESTED_MUTATION_BLIND` instead of falsely passing.
+4. **Keyed HMAC-SHA256 Signed Audit Artifacts:** Cryptographically signed cutover evidence verifiable offline via `--verify-artifact`.
 
-## 10-Second Zero-Dependency Demo
+### 10-Second Zero-Dependency Demo & Soundness Self-Test
 
 ```bash
+python3 paritygate.py --self-test
 python3 paritygate.py --demo --report paritygate-cutover-report.html
 ```
 
-This runs 10 real Oracle→PostgreSQL silent-bug traps where AI-converted code **compiles cleanly and passes naive unit tests**, catches every silent drift, computes a **100% mutation catch rate**, and generates a **SHA-256 signed HTML Cutover Audit Report**.
+All 10 benchmark traps in v0.2 are **verified real Oracle vs. PostgreSQL 18 behavioral divergences** (including `ora2pg 25.0` banking failures: `EXCEPTION` block rollback, `COMMIT` inside `EXCEPTION`, `NUMBER(5) -> INTEGER` day-count division truncation, `LEAST(5000, NULL)`, and `SUBSTR(pan, -4)` full card-number leak).
 
-## Live Two-Engine Mode (Oracle 23ai Free + PostgreSQL 18)
+### Live Two-Engine Mode (Oracle 23ai Free + PostgreSQL 18)
 
 ```bash
 docker compose up -d
@@ -28,6 +30,3 @@ python3 paritygate.py \
   --postgres-dsn "postgresql://postgres:ParityGate2026@localhost:5432/postgres" \
   --spec benchmarks/traps_spec.yaml
 ```
-
-## License
-MIT (Core CLI) · Commercial VPC Enterprise License for multi-schema CI/CD & Signed Cutover Triage Ledgers.
